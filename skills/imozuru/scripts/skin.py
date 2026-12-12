@@ -9,6 +9,7 @@ md の表示（md_html）は、map.md・log.md を文字のまま見せていた
 
 import base64
 import html
+import os
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -188,6 +189,66 @@ a{color:inherit;text-decoration:none}
 }
 """
 CSS += PRINT_CSS
+
+
+# 文書（抜き書き・詳細レポート）の見た目。既定は「編集台のフィルム」（impeccable のカタログの world
+# operate-a-cutting-bench-select-rail を、文書の読みやすさに合わせて CSS に移したもの。2026-12-12 ユーザーが7案から選んだ）。
+# 地は粒子の橙と黒、上端に送り穴のレール、本文は角を打ち抜いた白い窓。状態の印は ✓ 根拠あり・◤ 一部のみ・— 根拠なし。
+# 環境変数 IMOZURU_SKIN=cork で、元のコルク板と象牙の紙に戻す。履歴ダッシュボードと view.html はコルク板のまま
+DOC_SKIN = "cork" if os.environ.get("IMOZURU_SKIN", "").strip().lower() == "cork" else "film"
+FILM_FONT_LINK = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700'
+                  '&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">')
+FILM_CSS = """
+html,body{background-image:none!important}
+.sheet{background-image:none!important;box-shadow:none;border-radius:0}
+.sheet::before,.sheet::after{content:none;width:auto;height:auto;margin:0;border-radius:0;box-shadow:none;background:none;top:auto;left:auto;right:auto}
+
+:root{--bg:#ffffff;--ink:#121212;--sub:#5d5a55;--accent:#ff5a1f;--card:#ffffff;--line:#d9d4cc;--hit:#ffe2d3;--black:#0d0d0d;
+--head:"Barlow Condensed","Zen Kaku Gothic New",sans-serif;--serif:"Zen Kaku Gothic New",sans-serif}
+html,body{background:var(--black)}
+body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(90deg,var(--accent) 0 34%,var(--black) 34%)!important;background-attachment:fixed!important}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:28px;z-index:5;background:radial-gradient(ellipse 5px 7px at 50% 50%,var(--black) 98%,transparent) 0 0/22px 28px,#f3efe7;border-bottom:2px solid var(--black)}
+main{max-width:50rem;padding-top:3.6rem}
+.sheet{background:var(--bg);border:0;padding:2.2rem 2.2rem 1.6rem;margin-bottom:1.4rem;position:relative;
+-webkit-mask:radial-gradient(9px at 0 0,#0000 98%,#000) top left,radial-gradient(9px at 100% 0,#0000 98%,#000) top right,radial-gradient(9px at 0 100%,#0000 98%,#000) bottom left,radial-gradient(9px at 100% 100%,#0000 98%,#000) bottom right;-webkit-mask-size:51% 51%;-webkit-mask-repeat:no-repeat;
+mask:radial-gradient(9px at 0 0,#0000 98%,#000) top left,radial-gradient(9px at 100% 0,#0000 98%,#000) top right,radial-gradient(9px at 0 100%,#0000 98%,#000) bottom left,radial-gradient(9px at 100% 100%,#0000 98%,#000) bottom right;mask-size:51% 51%;mask-repeat:no-repeat}
+h1,h2,h3,h4{font-family:var(--head);font-weight:700;letter-spacing:.04em}
+h1{font-size:2rem;line-height:1.25}
+h2{font-size:1.25rem;line-height:1.45}
+h3{font-size:1rem;color:var(--sub)}
+a{color:var(--ink);text-decoration-color:var(--accent);text-decoration-thickness:2px}
+.status,.st{border-radius:0;border:0;background:var(--accent);color:#fff;font:600 .82rem var(--head);letter-spacing:.08em;padding:.05rem .6rem}
+.status.ok::before,.st0::before{content:"✓ "}
+.st1,.status.partial{background:#fff;color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}.st1::before,.status.partial::before{content:"◤ "}
+.st2,.status.none{background:#fff;color:var(--sub);box-shadow:inset 0 0 0 1px var(--sub)}.st2::before,.status.none::before{content:"— "}
+.quote{background:#faf8f4;border:0;border-left:6px solid var(--black);border-radius:0;padding:.9rem 1.1rem}
+.quote:has(details[open]){border-left-color:var(--accent)}
+blockquote{border-left:0;padding-left:0}
+.tag{border-radius:0;border-color:var(--ink);font-family:var(--head);font-weight:600}
+.mark,.mk{color:var(--accent);font-family:var(--head);font-weight:600}
+.mk{border-radius:0;border-color:var(--accent)}
+details.s[open]>summary{box-shadow:inset 4px 0 var(--accent);padding-left:.6rem}
+details.s[open]>summary .mk{background:var(--accent);color:#fff}
+pre{background:#f3efe7;padding:.6rem}
+pre span.hit{background:var(--hit);box-shadow:inset 3px 0 var(--accent)}
+.tabs{border-bottom:3px solid var(--black)}
+.tabs label{border-radius:0;font-family:var(--head);letter-spacing:.06em;border-color:var(--line)}
+#t-lv1:checked~.tabs label[for=t-lv1],#t-lv2:checked~.tabs label[for=t-lv2],#t-lv3:checked~.tabs label[for=t-lv3]{background:var(--black);color:#fff;border-color:var(--black)}
+.overview{border-radius:0;background:#faf8f4;border:0}
+td.bar span{background:var(--accent);opacity:1;border-radius:0}
+footer{color:#f3efe7}
+@media print{body::before{display:none!important}.sheet{-webkit-mask:none!important;mask:none!important}main{padding-top:0}}
+"""
+
+
+def doc_css(css: str) -> str:
+    """抜き書き・詳細レポートの CSS に、選ばれている見た目の層を最後に重ねる"""
+    return css + FILM_CSS if DOC_SKIN == "film" else css
+
+
+def doc_fonts() -> str:
+    """抜き書き・詳細レポートが読む書体の <link>"""
+    return FILM_FONT_LINK if DOC_SKIN == "film" else FONT_LINK
 
 # 印刷の直前に、選んでいる編の文の根拠（details.s）・問いの答え（details.ans）・洞察レポートの注の引用（ol.notes の details）を開き、刷り終えたら元に戻す。
 # 紙では押して開けないので、根拠の引用は文のすぐ下に出しておく。原文の前後や検索の全件は閉じたまま（長すぎる）
@@ -412,7 +473,7 @@ FRAME_JS = ("(function(){if(window.parent===window)return;var on=false,mode='',x
             "addEventListener('touchend',up,{passive:true});addEventListener('touchcancel',up,{passive:true})})();")
 
 
-def page(title: str, body: str, extra_head: str = "", scripts: tuple[str, ...] = ()) -> str:
+def page(title: str, body: str, extra_head: str = "", scripts: tuple[str, ...] = (), fonts: str | None = None) -> str:
     """文書のページの外枠。body は組み終わった HTML（.sheet を並べたもの）。
     スクリプトは折りたたみの動き（DETAILS_JS）・印刷の前に根拠を開く（PRINT_JS）と、渡されたものだけを、中身のハッシュで許して置く"""
     import hashlib
@@ -423,4 +484,4 @@ def page(title: str, body: str, extra_head: str = "", scripts: tuple[str, ...] =
     return (f'<!doctype html>\n<html lang="ja"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             f'<meta http-equiv="Content-Security-Policy" content="{csp}">{HEAD_META}'
-            f"<title>{html.escape(title)}</title>{FONT_LINK}{extra_head}</head>\n<body><main>\n{body}\n</main>{tags}</body></html>\n")
+            f"<title>{html.escape(title)}</title>{FONT_LINK if fonts is None else fonts}{extra_head}</head>\n<body><main>\n{body}\n</main>{tags}</body></html>\n")

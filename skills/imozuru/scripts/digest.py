@@ -502,7 +502,8 @@ def build(topic: Path, check_only: bool) -> int:
 
     # スクリプトは中身のハッシュで許可する（skin.page）。'unsafe-inline' にすると、原文から紛れ込んだ文字列も動きうる
     page = skin.page(f"{data['title']} 詳細レポート", "\n".join(body),
-                     extra_head=f"<style>{CSS}</style>", scripts=(REMEMBER_JS,))
+                     extra_head=f"<style>{skin.doc_css(CSS)}</style>", scripts=(REMEMBER_JS,),
+                     fonts=skin.doc_fonts())
     out = topic / "digest.html"
     # 同じ場所に排他的に作り、仕込まれたリンクを踏まず、途中で止まっても前のページを残す
     fd, tmp = tempfile.mkstemp(prefix=".digest.html.", suffix=".tmp", dir=out.parent)

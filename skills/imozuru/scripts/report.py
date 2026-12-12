@@ -444,7 +444,7 @@ def main() -> int:
             "</section>"]
     for c in data["claims"]:
         status = OLD_STATUS.get(c["status"], c["status"])
-        cls = "status none" if status == "根拠なし" else "status"
+        cls = {"根拠なし": "status none", "一部のみ": "status partial"}.get(status, "status ok")
         body.append(f'<section class="sheet"><h2>{esc(c["claim"])}<span class="{cls}">{esc(status)}</span></h2>')
         if c.get("note"):
             body.append(f'<p class="note">{esc(c["note"])}</p>')
@@ -464,7 +464,8 @@ def main() -> int:
     # 絶対パスはページを人に渡すと手元のユーザー名を漏らすので、ページからの相対で書く
     body.append(f'<footer>imozuru の抜き書き・原文はこのページと同じ場所の {esc(src.name)}/</footer>')
 
-    page = skin.page(f"{data['title']} 抜き書き", "\n".join(body), extra_head=f"<style>{CSS}</style>")
+    page = skin.page(f"{data['title']} 抜き書き", "\n".join(body), extra_head=f"<style>{skin.doc_css(CSS)}</style>",
+                     fonts=skin.doc_fonts())
     out = topic / "report.html"
     # 同じ場所に排他的に作り、仕込まれたリンクを踏まず、途中で止まっても前のページを残す
     fd, tmp = tempfile.mkstemp(prefix=".report.html.", suffix=".tmp", dir=out.parent)
