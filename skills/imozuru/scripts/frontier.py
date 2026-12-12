@@ -1878,10 +1878,11 @@ def _threshold_fraction(threshold: object) -> Fraction:
 
 
 def run_saturation_probe(topic: Path, hits: object, *, threshold: float = DEFAULT_PROBE_THRESHOLD,
-                         fetch_cutoff: str | None = None, now: str | None = None) -> dict:
+                         fetch_cutoff: str | None = None, now: str | None = None,
+                         experiment: bool = False) -> dict:
     """独立した2経路のプローブの返答を、それ以前の既知の URL の集合と突き合わせ、既知率を記録する。
 
-    最大2回。断るとき（上限・入力の誤り）は seq を進めず、何も保存しない。
+    最大2回（experiment=True のときは回数の上限なし。閾値の実測のための記録で、止めどきの判断には使わない）。断るとき（上限・入力の誤り）は seq を進めず、何も保存しない。
     合計が8件未満・総覧の未検証対象が残る・未充足の論点が残る・既知率が閾値未満のどれかなら、停止候補にしない。
     プローブ自身が返した URL は、比べたあとで履歴に追加する（2回目のプローブでは既知になる）。
     """
@@ -1894,7 +1895,7 @@ def run_saturation_probe(topic: Path, hits: object, *, threshold: float = DEFAUL
     parsed, invalid = _parse_probe_hits(hits)
     with _Txn(topic) as txn:
         state = txn.state
-        if len(state["probes"]) >= MAX_PROBES:
+        if not experiment and len(state["probes"]) >= MAX_PROBES:
             return {"ok": False, "reason": "probe_limit_reached", "probes_done": len(state["probes"]),
                     "max_probes": MAX_PROBES}
         probe_seq = state["seq"] + 1
@@ -1902,6 +1903,7 @@ def run_saturation_probe(topic: Path, hits: object, *, threshold: float = DEFAUL
         groups = _group_probe_hits(parsed)
         routes = _probe_routes(parsed, hits)
         result = _probe_result(state, groups, known, limit, probe_seq=probe_seq, invalid=invalid, routes=routes)
+        result["experiment"] = experiment
         _record_probe(state, groups, result, stamp)
         result["escalation"] = _auto_escalate(state, stamp)
         txn.commit()
@@ -1914,11 +1916,12 @@ def _probe_result(state: dict, groups: list[dict], known: set[str], limit: Fract
     total = len(groups)
     known_hits = sum(1 for g in groups if g["keys"] & known)
     rate = Fraction(known_hits, total) if total else None
+    known_set_size = len(known)
     reasons = _stop_assessment(state, total, rate, limit, len(routes))
     return {
         "ok": True, "probe_seq": probe_seq, "total_hits": total, "known_hits": known_hits,
         "unknown_hits": total - known_hits, "known_rate": float(rate) if rate is not None else None,
-        "summary": f"{total}件中{known_hits}件が既知", "threshold": float(limit),
+        "summary": f"{total}件中{known_hits}件が既知", "threshold": float(limit), "known_set_size": known_set_size,
         "sufficient_sample": total >= MIN_PROBE_HITS, "stop_candidate": not reasons,
         "block_reasons": reasons, "invalid_hits": invalid,
         "unsatisfied_issues": [i["id"] for i in _unsatisfied_issues(state)],
@@ -1947,7 +1950,8 @@ def _record_probe(state: dict, groups: list[dict], result: dict, stamp: str) -> 
         "probe_seq": probe_seq, "at": stamp, "due_reason": probe_due(state), "total_hits": result["total_hits"],
         "known_hits": result["known_hits"], "known_rate": result["known_rate"], "threshold": result["threshold"],
         "stop_candidate": result["stop_candidate"], "block_reasons": result["block_reasons"],
-        "routes": result["routes"]})
+        "routes": result["routes"], "known_set_size": result.get("known_set_size"),
+        **({"experiment": True} if result.get("experiment") else {})})
     state["seq"] = probe_seq
     for group in groups:
         state["history"].append({"seq": probe_seq, "kind": "probe", "node_id": None,
@@ -2286,7 +2290,7 @@ def _cmd_escalate(args: argparse.Namespace) -> dict:
 
 def _cmd_probe(args: argparse.Namespace) -> dict:
     return run_saturation_probe(args.topic, _load_probe_input(args.input), threshold=args.threshold,
-                                fetch_cutoff=args.fetch_cutoff, now=args.now)
+                                fetch_cutoff=args.fetch_cutoff, now=args.now, experiment=args.experiment)
 
 
 def _cmd_brief(args: argparse.Namespace) -> dict:
@@ -2414,6 +2418,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p = add("probe", "飽和のプローブの結果を記録する")
     p.add_argument("--input", required=True, help="2経路の返答（JSON か JSONL）")
     p.add_argument("--threshold", type=float, default=DEFAULT_PROBE_THRESHOLD)
+    p.add_argument("--experiment", action="store_true",
+                   help="閾値の実測用。プローブの回数の上限（2回）を外して記録する")
     p.add_argument("--fetch-cutoff", help="これより後の取得記録は既知に数えない（ISO 8601）")
     p = add("seal-prediction", "予測を封印する（その時点の保存済み URL の一覧を刻む）")
     p.add_argument("--claim", required=True)
